@@ -1,0 +1,227 @@
+[
+  {
+    "action": "publish-policy",
+    "data": {
+      "garden": "Sparrow",
+      "hold_minutes": 10
+    },
+    "expect": {
+      "version": 1
+    }
+  },
+  {
+    "action": "publish-plot",
+    "data": {
+      "plot": "A-1",
+      "garden": "Sparrow",
+      "zone": "river",
+      "area": 18,
+      "raised": true,
+      "accessible": true
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "publish-plot",
+    "data": {
+      "plot": "B-1",
+      "garden": "Sparrow",
+      "zone": "hedge",
+      "area": 12
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "enroll",
+    "data": {
+      "applications": [
+        {
+          "application": "A",
+          "garden": "Sparrow",
+          "household": "H1",
+          "entered": 100,
+          "accessible": true,
+          "minimum_area": 16
+        },
+        {
+          "application": "B",
+          "garden": "Sparrow",
+          "household": "H2",
+          "entered": 50,
+          "zones": [
+            "river"
+          ]
+        },
+        {
+          "application": "C",
+          "garden": "Sparrow",
+          "household": "H2",
+          "entered": 65
+        },
+        {
+          "application": "D",
+          "garden": "Sparrow",
+          "household": "H3",
+          "entered": 70,
+          "zones": [
+            "x",
+            "x"
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "accepted": [
+        {
+          "application": "A",
+          "revision": 1
+        },
+        {
+          "application": "B",
+          "revision": 1
+        }
+      ]
+    }
+  },
+  {
+    "action": "match-round",
+    "data": {
+      "garden": "Sparrow",
+      "round": "morning",
+      "now": 120
+    },
+    "expect": {
+      "offered_applicants": [
+        "A",
+        "B"
+      ],
+      "offered_plots": [
+        "A-1",
+        "B-1"
+      ]
+    }
+  },
+  {
+    "action": "respond",
+    "data": {
+      "round": "morning",
+      "application": "B",
+      "now": 121,
+      "accept": true
+    },
+    "expect": {
+      "state": "accepted"
+    }
+  },
+  {
+    "action": "match-round",
+    "data": {
+      "garden": "Sparrow",
+      "round": "before-deadline",
+      "now": 123
+    },
+    "expect": {
+      "offered_plots": []
+    }
+  },
+  {
+    "action": "match-round",
+    "data": {
+      "garden": "Sparrow",
+      "round": "retry",
+      "now": 130
+    },
+    "expect": {
+      "expired": 1,
+      "offered_applicants": [
+        "A"
+      ]
+    }
+  },
+  {
+    "action": "publish-plot",
+    "data": {
+      "plot": "A-1",
+      "garden": "Sparrow",
+      "zone": "river",
+      "area": 18,
+      "raised": true,
+      "accessible": true,
+      "expected_generation": 1,
+      "open": false,
+      "reason": "boards being replaced"
+    },
+    "expect": {
+      "generation": 2
+    }
+  },
+  {
+    "action": "respond",
+    "data": {
+      "round": "retry",
+      "application": "A",
+      "now": 131,
+      "accept": true
+    },
+    "expect": {
+      "state": "invalidated"
+    }
+  },
+  {
+    "action": "publish-plot",
+    "data": {
+      "plot": "A-1",
+      "garden": "Sparrow",
+      "zone": "river",
+      "area": 18,
+      "raised": true,
+      "accessible": true,
+      "expected_generation": 2,
+      "open": true,
+      "reason": "works done"
+    },
+    "expect": {
+      "generation": 3
+    }
+  },
+  {
+    "action": "match-round",
+    "data": {
+      "garden": "Sparrow",
+      "round": "late",
+      "now": 140
+    },
+    "expect": {
+      "offered_applicants": [
+        "A"
+      ]
+    }
+  },
+  {
+    "action": "respond",
+    "data": {
+      "round": "late",
+      "application": "A",
+      "now": 143,
+      "accept": true
+    },
+    "expect": {
+      "state": "accepted",
+      "plot": "A-1"
+    }
+  },
+  {
+    "action": "waitlist",
+    "data": {
+      "garden": "Sparrow",
+      "now": 144
+    },
+    "expect": {
+      "waiting": 0
+    }
+  }
+]

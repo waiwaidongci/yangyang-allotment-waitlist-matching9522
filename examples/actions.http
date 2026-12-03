@@ -1,0 +1,17 @@
+@base = http://127.0.0.1:19418
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+POST {{base}}/v1/actions/publish-policy
+Content-Type: application/json
+
+{
+  "garden": "Sparrow",
+  "hold_minutes": 10
+}
