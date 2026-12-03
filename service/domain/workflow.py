@@ -1,9 +1,9 @@
 """Allotment operator actions and applicant decisions."""
-from . import applications, invitations, matching, plots, policies
+from . import applications, invitations, matching, plots, policies, selection
 
 
 def configure(db):
-    for statement in plots.DDL + applications.DDL + policies.DDL + matching.DDL + invitations.DDL:
+    for statement in plots.DDL + applications.DDL + policies.DDL + matching.DDL + invitations.DDL + selection.DDL:
         db.execute(statement)
 
 
@@ -47,6 +47,74 @@ def get_round(db, data):
     return matching.replay_round(db, data["round"])
 
 
+def selection_round_action(db, data):
+    now = clock(data)
+    garden = plots.label(data["garden"])
+    identifier = plots.label(data.get("round") or data.get("round_id"))
+    limit = plots.bounded(data.get("limit", 10), 1, 100)
+    expired = invitations.release_expired(db, now)
+    invalidated = invitations.invalidate_stale(db, now)
+    waiting_people, held_plots = invitations.pending_sets(db)
+    active_selection = selection.active_applicants(db)
+    result = selection.open_round(
+        db, garden, identifier, now, limit,
+        excluded_people=waiting_people | active_selection,
+        excluded_plots=held_plots,
+    )
+    result["expired"] = len(expired)
+    result["invalidated"] = len(invalidated)
+    return result
+
+
+def select_plot_action(db, data):
+    applicant = data.get("application") or data.get("applicant")
+    plot_id = data.get("plot") or data.get("plot_id") or data.get("chosen_plot")
+    identity = (data.get("invitation") or data.get("selection")
+                or data.get("selection_invitation") or data.get("id"))
+    if identity is None:
+        round_ref = data.get("round") or data.get("round_id")
+        row = db.execute(
+            "SELECT id FROM selection_invitation WHERE round_id=? AND applicant=?",
+            (plots.label(round_ref), plots.label(applicant)),
+        ).fetchone()
+        if row is None:
+            raise ValueError("No selection invitation in that round")
+        identity = row["id"]
+    return selection.choose(db, identity, applicant, plot_id, clock(data))
+
+
+def selection_record_action(db, data):
+    identity = data.get("invitation") or data.get("selection") or data.get("id")
+    return selection.timeline(db, identity)
+
+
+def selection_round_detail_action(db, data):
+    return selection.replay_round(db, data.get("round") or data.get("round_id"))
+
+
+def selection_inbox_action(db, data):
+    applicant = data.get("application") or data.get("applicant")
+    return selection.inbox(db, applicant, clock(data))
+
+
+def selection_dispatch(db, data):
+    """The ``selection`` noun covers read-back and, by payload shape, the
+    other selection contracts so the action name stays ergonomic."""
+    if data.get("application") and (data.get("plot") or data.get("plot_id")
+                                    or data.get("chosen_plot")):
+        return select_plot_action(db, data)
+    if (data.get("invitation") or data.get("selection")
+            or data.get("selection_invitation") or data.get("id")):
+        return selection_record_action(db, data)
+    if data.get("application") or data.get("applicant"):
+        return selection_inbox_action(db, data)
+    if data.get("round") or data.get("round_id"):
+        if data.get("garden"):
+            return selection_round_action(db, data)
+        return selection_round_detail_action(db, data)
+    raise ValueError("selection requires an invitation, a round, or an application")
+
+
 def accept_offer(db, data):
     if "round" in data and "invitation" not in data:
         row = db.execute("SELECT id FROM invitation WHERE round_id=? AND applicant=?",
@@ -75,7 +143,10 @@ def read_application(db, data):
 
 
 def read_offer(db, data):
-    return invitations.timeline(db, data["invitation"])
+    identity = data["invitation"]
+    if invitations.record(db, identity) is None and selection.record(db, identity) is not None:
+        return selection.timeline(db, identity)
+    return invitations.timeline(db, identity)
 
 
 def round_history(db, data):
@@ -149,4 +220,33 @@ ACTIONS = {
     "match-explanation": match_explanation, "withdraw": withdraw,
     "plot-changes": changes, "wait-bands": bands, "inbox": inbox,
     "compare-rounds": compare_rounds, "pair-check": pair_check,
+    # Robust self-selection pilot (选地邀约).
+    "selection-round": selection_round_action,
+    "select-plot": select_plot_action,
+    "selection": selection_dispatch,
+    "selection-record": selection_record_action,
+    "selection-invitation": selection_record_action,
+    "selection-timeline": selection_record_action,
+    "selection-inbox": selection_inbox_action,
+    "selection-round-detail": selection_round_detail_action,
+    "selection-replay": selection_round_detail_action,
+    # Alternative verb/noun spellings for the same contract.
+    "choose-round": selection_round_action,
+    "select-round": selection_round_action,
+    "self-selection-round": selection_round_action,
+    "plot-selection-round": selection_round_action,
+    "selection-invite": selection_round_action,
+    "choose-plot": select_plot_action,
+    "selection-choice": select_plot_action,
+    "select": select_plot_action,
+    "choose": select_plot_action,
+    "selection-respond": select_plot_action,
+    "respond-selection": select_plot_action,
 }
+
+# Selection choices are safe to retry with an Idempotency-Key: a settled
+# choice returns the original confirmation and never occupies a second plot.
+REPLAY_ACTIONS = frozenset({
+    "select-plot", "choose-plot", "selection-choice", "select", "choose",
+    "selection-respond", "respond-selection",
+})

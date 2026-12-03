@@ -1,0 +1,96 @@
+[
+  {
+    "action": "publish-policy",
+    "data": {"garden": "Sparrow", "hold_minutes": 10},
+    "expect": {"version": 1}
+  },
+  {
+    "action": "publish-plot",
+    "data": {"plot": "P1", "garden": "Sparrow", "zone": "river", "area": 20},
+    "expect": {"generation": 1}
+  },
+  {
+    "action": "publish-plot",
+    "data": {"plot": "P2", "garden": "Sparrow", "zone": "river", "area": 20},
+    "expect": {"generation": 1}
+  },
+  {
+    "action": "publish-plot",
+    "data": {"plot": "P3", "garden": "Sparrow", "zone": "river", "area": 10},
+    "expect": {"generation": 1}
+  },
+  {
+    "action": "enroll",
+    "data": {"applications": [
+      {"application": "A", "garden": "Sparrow", "household": "H1", "entered": 60},
+      {"application": "B", "garden": "Sparrow", "household": "H2", "entered": 60,
+       "minimum_area": 20}
+    ]},
+    "expect": {"accepted": [
+      {"application": "A", "revision": 1},
+      {"application": "B", "revision": 1}
+    ]}
+  },
+  {
+    "action": "selection-round",
+    "data": {"garden": "Sparrow", "round": "sel-1", "now": 120},
+    "expect": {
+      "invited": 2,
+      "offered_applicants": ["A", "B"],
+      "total_score": 4,
+      "guarantee": "any_single_vacant_plot_closure"
+    }
+  },
+  {
+    "action": "select-plot",
+    "data": {
+      "invitation": "sel-377e6bbe66974ebd6db1281c",
+      "application": "A",
+      "plot": "P1",
+      "now": 121
+    },
+    "expect": {"state": "rejected", "reason": "remaining_guarantee_lost"}
+  },
+  {
+    "action": "selection",
+    "data": {"invitation": "sel-377e6bbe66974ebd6db1281c"},
+    "expect": {"state": "invited"}
+  },
+  {
+    "action": "select-plot",
+    "data": {
+      "invitation": "sel-377e6bbe66974ebd6db1281c",
+      "application": "A",
+      "plot": "P3",
+      "now": 122
+    },
+    "expect": {"state": "confirmed", "plot": "P3"}
+  },
+  {
+    "action": "selection",
+    "data": {"invitation": "sel-377e6bbe66974ebd6db1281c"},
+    "expect": {"state": "confirmed", "plot": "P3"}
+  },
+  {
+    "action": "select-plot",
+    "data": {
+      "invitation": "sel-e303d9a267799d00a6f206ab",
+      "application": "B",
+      "plot": "P1",
+      "now": 123
+    },
+    "expect": {"state": "confirmed", "plot": "P1"}
+  },
+  {
+    "action": "availability",
+    "data": {"garden": "Sparrow"},
+    "expect": {"zones": [
+      {"zone": "river", "total": 3, "open": 3, "occupied": 2, "surface": 50}
+    ]}
+  },
+  {
+    "action": "waitlist",
+    "data": {"garden": "Sparrow", "now": 124},
+    "expect": {"waiting": 0}
+  }
+]
